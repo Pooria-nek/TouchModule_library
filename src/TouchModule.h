@@ -307,7 +307,7 @@ public:
 private:
     static constexpr const char *FACTORY_NAME = "Zeller Z27";
     static constexpr const char *HARDWARE_VERSION = "Z27-v5.0";
-    static constexpr const char *SOFTWARE_VERSION = "v1.8.0b " __DATE__;
+    static constexpr const char *SOFTWARE_VERSION = "v2.2.5 " __DATE__;
     // static constexpr const char *SOFTWARE_VERSION = __DATE__ " " __TIME__;
 
     using KeyStorageLayout = KeyFunctionStorage<130>;

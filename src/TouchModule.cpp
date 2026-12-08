@@ -455,70 +455,51 @@ void TouchModule::buttonUpdate()
                 buzzer_.click();
                 leds_.setLedMode(ledIndex, LedHandler<TOUCH_PAD_COUNT>::LedMode::Blink);
 
-                const HVACPanel::State &state = hvac_.currentState();
-
-                const uint16_t hvacAddress = hvac_.address();
-
-                if (state.irEnabled)
+                if (ledIndex != 6 && ledIndex != 7)
                 {
-                    uint8_t irCode = 0;
+                    const HVACPanel::State &state = hvac_.currentState();
 
-                    if (hvac_.power())
+                    const uint16_t hvacAddress = hvac_.address();
+
+                    if (state.irEnabled)
                     {
-                        irCode = (state.mode * 51) + ((state.fan > 0 ? state.fan - 1 : 0) * 17) + static_cast<uint8_t>(hvac_.setTemp()) - 13;
+                        uint8_t irCode = 0;
+
+                        if (hvac_.power())
+                        {
+                            irCode = (state.mode * 51) + ((state.fan > 0 ? state.fan - 1 : 0) * 17) + static_cast<uint8_t>(hvac_.setTemp()) - 13;
+                        }
+                        else
+                        {
+                            irCode = 2;
+                        }
+
+                        uint8_t payload[2] = {irCode, 0x01};
+
+                        // Send IR code here
+                        sendResponse(BusproOp::UNIVERSAL_SWITCH.req(), hvacAddress, payload, sizeof(payload));
                     }
                     else
                     {
-                        irCode = 2;
+                        uint8_t payload[14] = {
+                            0x01,                                                             // AC number
+                            0x00,                                                             // Temp uint
+                            static_cast<uint8_t>(outsideNtc.temperature()),                   // curent temperature
+                            hvac_.getSetTempCool(),                                           // Cool set temperature value
+                            hvac_.getSetTempHeat(),                                           // Heat set temperature value
+                            hvac_.getSetTempAuto(),                                           // Auto set temperature value
+                            0x00,                                                             // Reserved
+                            static_cast<uint8_t>((hvac_.mode() << 4) | (hvac_.fan() & 0x0F)), // AC Mode & Fan Speed                                     // AC Mode & Fan Speed
+                            hvac_.power(),                                                    // HVAC Power
+                            hvac_.mode(),
+                            hvac_.fan(),
+                            0x00, // Reserved
+                            0x00, // Reserved
+                            0x00  // Reserved
+                        };
+
+                        sendResponse(BusproOp::Touch::HVAC_CONTROL.req(), hvacAddress, payload, sizeof(payload));
                     }
-
-                    uint8_t payload[2] = {irCode, 0x01};
-
-                    // Send IR code here
-                    // Replace this with your actual IR transmission function.
-                    sendResponse(BusproOp::UNIVERSAL_SWITCH.req(), hvacAddress, payload, sizeof(payload));
-                }
-                else
-                {
-                    uint8_t payload[14] = {
-                        0x01,                                                             // AC number
-                        0x00,                                                             // Temp uint
-                        static_cast<uint8_t>(outsideNtc.temperature()),                   // curent temperature
-                        hvac_.getSetTempCool(),                                           // Cool set temperature value
-                        hvac_.getSetTempHeat(),                                           // Heat set temperature value
-                        hvac_.getSetTempAuto(),                                           // Auto set temperature value
-                        0x00,                                                             // Reserved
-                        static_cast<uint8_t>((hvac_.mode() << 4) | (hvac_.fan() & 0x0F)), // AC Mode & Fan Speed                                     // AC Mode & Fan Speed
-                        hvac_.power(),                                                    // HVAC Power
-                        hvac_.mode(),
-                        hvac_.fan(),
-                        0x00, // Reserved
-                        0x00, // Reserved
-                        0x00  // Reserved
-                    };
-
-                    // SwitchPanel::FunctionPacket hpacket{};
-                    // hpacket.size = sizeof(payload);
-                    // hpacket.dstAddress = hvacAddress;
-                    // hpacket.oprCode = BusproOp::Touch::HVAC_CONTROL.req();
-                    // hpacket.data[0] = payload[0];
-                    // hpacket.data[1] = payload[1];
-                    // hpacket.data[2] = payload[2];
-                    // hpacket.data[3] = payload[3];
-                    // hpacket.data[4] = payload[4];
-                    // hpacket.data[5] = payload[5];
-                    // hpacket.data[6] = payload[6];
-                    // hpacket.data[7] = payload[7];
-                    // hpacket.data[8] = payload[8];
-                    // hpacket.data[9] = payload[9];
-                    // hpacket.data[10] = payload[10];
-                    // hpacket.data[11] = payload[11];
-                    // hpacket.data[12] = payload[12];
-                    // hpacket.data[13] = payload[13];
-
-                    // sendConfirm(hpacket);
-
-                    sendResponse(BusproOp::Touch::HVAC_CONTROL.req(), hvacAddress, payload, sizeof(payload));
                 }
             }
         }
@@ -813,6 +794,9 @@ void TouchModule::updateFunctionRunner()
         // Invalid / unused function
         if (function[0] == 0xFF || function[0] == static_cast<uint8_t>(SwitchPanel::OperationType::Invalid))
         {
+            functionRunnerState_.active = false;
+            functionRunnerState_.functionExecuting = false;
+            functionRunnerState_.waitingConfirm = false;
             break;
         }
 
